@@ -6,6 +6,8 @@ struct MainView: View {
     @State private var deleteCandidate: Account?
     @State private var backBtnOffset: CGSize = .zero
     @State private var showingTasksTab: Bool = false
+    /// 五朵金花首页开关：启动账号后切到 WebView，胶囊导航「首页」切回。
+    @State private var showingHome: Bool = true
 
     private var palette: ThemePalette { vm.palette }
     private var l10n: L10n { vm.l10n }
@@ -14,12 +16,38 @@ struct MainView: View {
         ZStack(alignment: .leading) {
             palette.bg.ignoresSafeArea()
 
-            HStack(spacing: 0) {
-                if !vm.isFullscreen {
-                    leftRail
-                        .transition(.move(edge: .leading))
+            if showingHome && !vm.isFullscreen {
+                HomeView(vm: vm) {
+                    withAnimation(.easeInOut(duration: 0.25)) { showingHome = false }
                 }
-                mainWebArea
+                .transition(.opacity)
+            } else {
+                HStack(spacing: 0) {
+                    if !vm.isFullscreen {
+                        leftRail
+                            .transition(.move(edge: .leading))
+                    }
+                    mainWebArea
+                }
+            }
+
+            // 底部液态玻璃胶囊导航（只在首页显示，不挡 WebView 聊天输入框；
+            // WebView 内用左侧栏的首页按钮切回）
+            if showingHome && !vm.isFullscreen && !vm.isDrawerOpen {
+                VStack {
+                    Spacer()
+                    CapsuleNavBar(
+                        showingHome: showingHome,
+                        onHome: {
+                            withAnimation(.easeInOut(duration: 0.25)) { showingHome = true }
+                        },
+                        onAccounts: {
+                            withAnimation(.easeOut(duration: 0.2)) { vm.isDrawerOpen = true }
+                        },
+                        onSettings: { vm.isGlobalSettingsPresented = true }
+                    )
+                    .padding(.bottom, 6)
+                }
             }
 
             // Fullscreen edge-reveal handle
@@ -116,6 +144,16 @@ struct MainView: View {
 
     private var leftRail: some View {
         VStack(spacing: 12) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) { showingHome = true }
+            } label: {
+                Image(systemName: "house.fill")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(palette.iconPrimary)
+                    .frame(width: 38, height: 38)
+            }
+            .padding(.top, 6)
+
             Button {
                 withAnimation(.easeOut(duration: 0.2)) {
                     vm.isDrawerOpen = true
