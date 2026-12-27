@@ -143,102 +143,113 @@ struct MainView: View {
     // MARK: - Left Narrow Avatar Rail
 
     private var leftRail: some View {
-        VStack(spacing: 12) {
-            Button {
+        let cream = Color(red: 0.98, green: 0.93, blue: 0.87)
+        let peachSoft = Color(red: 0.99, green: 0.78, blue: 0.68)
+        return VStack(spacing: 14) {
+            railIconButton(icon: "house.fill", cream: cream) {
                 withAnimation(.easeInOut(duration: 0.25)) { showingHome = true }
-            } label: {
-                Image(systemName: "house.fill")
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(palette.iconPrimary)
-                    .frame(width: 38, height: 38)
             }
-            .padding(.top, 6)
+            .padding(.top, 10)
 
-            Button {
-                withAnimation(.easeOut(duration: 0.2)) {
-                    vm.isDrawerOpen = true
-                }
-            } label: {
-                Image(systemName: "sidebar.left")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(palette.iconPrimary)
-                    .frame(width: 38, height: 38)
+            railIconButton(icon: "sidebar.left", cream: cream) {
+                withAnimation(.easeOut(duration: 0.2)) { vm.isDrawerOpen = true }
             }
-            .padding(.top, 6)
 
-            Divider().background(palette.line)
+            Capsule().fill(Color.white.opacity(0.12)).frame(width: 26, height: 1)
 
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 16) {
                     ForEach(vm.filteredAccounts) { acct in
-                        HStack(spacing: 3) {
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(acct.id == vm.activeAccountId ? palette.blue : Color.clear)
-                                .frame(width: 3, height: 22)
-
-                            Button {
+                        let isActive = acct.id == vm.activeAccountId
+                        Button {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
                                 vm.selectAccount(id: acct.id)
-                            } label: {
+                            }
+                        } label: {
+                            VStack(spacing: 5) {
                                 AccountAvatarView(
                                     account: acct,
                                     avatarStore: vm.avatarStore,
                                     palette: palette,
-                                    size: 36,
-                                    isActive: acct.id == vm.activeAccountId
+                                    size: isActive ? 46 : 42,
+                                    isActive: isActive
                                 )
+                                Text(acct.name)
+                                    .font(.system(size: 10, weight: isActive ? .semibold : .regular))
+                                    .foregroundStyle(isActive ? cream : cream.opacity(0.58))
+                                    .lineLimit(1)
+                                    .frame(width: 56)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .buttonStyle(.plain)
                     }
 
                     Button {
                         vm.addAccount()
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(palette.iconPrimary)
-                            .frame(width: 36, height: 36)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                                    .foregroundStyle(palette.line)
-                            )
+                        VStack(spacing: 5) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(peachSoft)
+                                .frame(width: 42, height: 42)
+                                .background(Color.white.opacity(0.06), in: Circle())
+                                .overlay(
+                                    Circle().strokeBorder(
+                                        style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                        .foregroundStyle(peachSoft.opacity(0.55))
+                                )
+                            Text("添加")
+                                .font(.system(size: 10))
+                                .foregroundStyle(cream.opacity(0.58))
+                        }
                     }
-                    .padding(.top, 4)
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
             }
 
             Spacer(minLength: 4)
 
-            Divider().background(palette.line)
+            Capsule().fill(Color.white.opacity(0.12)).frame(width: 26, height: 1)
 
-            VStack(spacing: 10) {
-                Button {
+            VStack(spacing: 12) {
+                railIconButton(icon: vm.isDarkMode ? "sun.max.fill" : "moon.fill", cream: cream) {
                     vm.toggleDarkMode()
-                } label: {
-                    Image(systemName: vm.isDarkMode ? "sun.max.fill" : "moon.fill")
-                        .font(.system(size: 17))
-                        .foregroundStyle(palette.iconPrimary)
-                        .frame(width: 36, height: 32)
                 }
-
-                Button {
+                railIconButton(icon: "arrow.up.left.and.arrow.down.right", cream: cream) {
                     withAnimation { vm.isFullscreen = true }
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 16))
-                        .foregroundStyle(palette.iconPrimary)
-                        .frame(width: 36, height: 32)
                 }
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, 12)
         }
-        .frame(width: 54)
-        .background(palette.railBg.ignoresSafeArea(edges: .vertical))
+        .frame(width: 68)
+        .background(
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.13, green: 0.08, blue: 0.065),
+                             Color(red: 0.08, green: 0.05, blue: 0.04)],
+                    startPoint: .top, endPoint: .bottom)
+                Rectangle().fill(.ultraThinMaterial).opacity(0.35)
+            }
+            .ignoresSafeArea(edges: .vertical)
+        )
         .overlay(alignment: .trailing) {
-            Rectangle().fill(palette.line).frame(width: 0.5).ignoresSafeArea(edges: .vertical)
+            Rectangle().fill(Color.white.opacity(0.09)).frame(width: 0.5)
+                .ignoresSafeArea(edges: .vertical)
         }
+    }
+
+    private func railIconButton(icon: String, cream: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(cream.opacity(0.92))
+                .frame(width: 42, height: 42)
+                .background(Color.white.opacity(0.07), in: Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.8))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Main Web Area

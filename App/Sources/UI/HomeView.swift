@@ -147,7 +147,7 @@ struct HomeView: View {
         let count = max(vm.accounts.count, 1)
         let spacing: CGFloat = 10
         let avail = width - hPad * 2 - spacing * CGFloat(count - 1)
-        let base = min(isLarge ? 72 : 64, avail / CGFloat(count))
+        let base = min(isLarge ? 76 : 64, avail / CGFloat(count))
         return HStack(alignment: .top, spacing: spacing) {
             ForEach(vm.accounts) { acct in
                 let isSel = acct.id == selected?.id
@@ -245,7 +245,7 @@ struct HomeView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: isLarge ? 340 : 280)
+                .frame(height: isLarge ? 360 : 280)
                 .clipped()
 
                 LinearGradient(colors: [.clear, cocoaCard],
@@ -318,9 +318,9 @@ struct HomeView: View {
             .padding(18)
         }
         .background(cocoaCard)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .strokeBorder(line, lineWidth: 1)
         )
         .shadow(color: .black.opacity(0.45), radius: 22, y: 12)
@@ -384,8 +384,8 @@ struct HomeView: View {
         .padding(.vertical, 44)
         .padding(.horizontal, 20)
         .background(cocoaCard)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
             .strokeBorder(line, lineWidth: 1))
     }
 }
@@ -404,6 +404,7 @@ struct CapsuleNavBar: View {
             item(icon: "gearshape.fill", title: "设置", active: false, action: onSettings)
         }
         .padding(6)
+        .background(Color(red: 0.14, green: 0.09, blue: 0.075).opacity(0.82), in: Capsule())
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
         .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
