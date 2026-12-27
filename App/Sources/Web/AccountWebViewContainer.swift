@@ -21,6 +21,9 @@ struct AccountWebViewContainer: UIViewRepresentable {
             return
         }
         container.subviews.forEach { $0.removeFromSuperview() }
+        // 弹窗等非池内 WebView 同样关自动 inset，避免键盘避让双重叠加
+        target.scrollView.contentInsetAdjustmentBehavior = .never
+        target.scrollView.contentInset = .zero
         target.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(target)
         NSLayoutConstraint.activate([
@@ -42,6 +45,7 @@ struct PopupWebViewSheet: View {
         NavigationStack {
             AccountWebViewContainer(webView: webView)
                 .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

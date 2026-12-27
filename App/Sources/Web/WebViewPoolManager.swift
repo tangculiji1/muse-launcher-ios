@@ -322,7 +322,10 @@ final class WebViewPoolManager: NSObject {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
-        webView.scrollView.contentInsetAdjustmentBehavior = .automatic
+        // .never：不让系统按安全区/键盘自动加 inset，网页底栏固定靠 visualViewport 自适应，
+        // 自动 inset 会和网页避让叠加导致底栏跳动重叠
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.contentInset = .zero
 
         let session = AccountSession(
             accountId: account.id,

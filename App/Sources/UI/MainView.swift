@@ -270,6 +270,9 @@ struct MainView: View {
             } else {
                 AccountWebViewContainer(webView: vm.activeWebView)
                     .ignoresSafeArea(edges: .bottom) // 顶部留安全区，网页不压状态栏/灵动岛
+                    // 键盘弹起不收缩 WebView 帧高：网页自己按 visualViewport 把输入框顶到键盘上方，
+                    // SwiftUI 再收缩一次会双重避让，底栏和输入框乱跳重叠（真机反馈）
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
             }
 
             // Top loading progress bar
