@@ -40,7 +40,7 @@ struct HomeView: View {
                             Text("选择一位，开始陪伴")
                                 .font(.system(size: isLarge ? 19 : 17, weight: .semibold))
                                 .foregroundStyle(cream)
-                            Text("轻点头像切换账号，一键进入 Muse")
+                            Text("轻点头像切换账号，长按头像设置形象图")
                                 .font(.system(size: 13))
                                 .foregroundStyle(creamMuted)
                                 .padding(.top, -14)
@@ -181,6 +181,13 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    Button {
+                        vm.editingAccount = acct
+                    } label: {
+                        Label("设置头像 / 名字", systemImage: "photo.circle")
+                    }
+                }
             }
         }
     }

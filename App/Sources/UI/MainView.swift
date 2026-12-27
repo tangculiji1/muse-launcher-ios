@@ -182,6 +182,13 @@ struct MainView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button {
+                                vm.editingAccount = acct
+                            } label: {
+                                Label("设置头像 / 名字", systemImage: "photo.circle")
+                            }
+                        }
                     }
 
                     Button {
@@ -262,7 +269,7 @@ struct MainView: View {
                 emptyStateView
             } else {
                 AccountWebViewContainer(webView: vm.activeWebView)
-                    .ignoresSafeArea(edges: vm.isFullscreen ? .all : .bottom)
+                    .ignoresSafeArea(edges: .bottom) // 顶部留安全区，网页不压状态栏/灵动岛
             }
 
             // Top loading progress bar
