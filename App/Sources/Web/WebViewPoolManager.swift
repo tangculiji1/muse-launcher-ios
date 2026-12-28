@@ -67,6 +67,7 @@ final class WebViewPoolManager: NSObject {
     private var accountIdByWebView = NSMapTable<WKWebView, NSNumber>.weakToStrongObjects()
     private var activeDownloads: [ObjectIdentifier: (download: WKDownload, state: ActiveDownloadState, destURL: URL)] = [:]
     private var backgroundEvictTask: Task<Void, Never>?
+    private var prewarmTask: Task<Void, Never>?
     private var isDarkMode: Bool = true
     private var autoApproveLevel: AutoApproveLevel = .off
     private var taskBoardEnabled: Bool = false
@@ -240,9 +241,51 @@ final class WebViewPoolManager: NSObject {
         }
     }
 
+    /// 常驻预热：App 启动/回前台时把已登录账号的 WebView 提前建好并加载，
+    /// 切到她时页面已经连着，不用现场等重新连接。逐个间隔创建，避免四路同时
+    /// 冷加载抢网络和内存；已在池里的跳过，不重载。
+    func prewarm(accounts: [Account]) {
+        let pending = accounts.filter { $0.logged && registry.peek($0.id) == nil }
+        guard !pending.isEmpty else { return }
+        prewarmTask?.cancel()
+        prewarmTask = Task { [weak self] in
+            for account in pending {
+                guard !Task.isCancelled, let self else { return }
+                if self.registry.peek(account.id) == nil {
+                    _ = self.webView(for: account)
+                }
+                try? await Task.sleep(nanoseconds: 800_000_000)
+            }
+        }
+    }
+
+    /// 回前台只唤醒连接，不整页重载：通知页面 visibility/focus/online，
+    /// 让网页自己的 websocket 重连逻辑接上；页面还在就原样留着。
+    /// 只有 WebView 空白（进程被系统回收后 url 为空）才补加载上次地址。
+    func handleForegroundReturn() {
+        cancelBackgroundEviction()
+        let wakeJS = """
+        (function(){
+          try { document.dispatchEvent(new Event('visibilitychange')); } catch(e) {}
+          try { window.dispatchEvent(new Event('focus')); } catch(e) {}
+          try { window.dispatchEvent(new Event('online')); } catch(e) {}
+          try { window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})); } catch(e) {}
+        })();
+        """
+        for (acctId, session) in registry.snapshot() {
+            if session.webView.url == nil {
+                session.webView.load(URLRequest(url: session.lastKnownURL))
+            } else {
+                session.webView.evaluateJavaScript(wakeJS, completionHandler: nil)
+            }
+            probeLoginCookieIfNeeded(for: acctId)
+        }
+    }
+
     func handleMemoryWarning(keeping activeAccountId: Int64?) {
+        // 内存警告才回收，且保留当前账号 + 最近用的一个妹妹，不全清
         let protected = protectedAccountIdsProvider?() ?? []
-        let evicted = registry.evictAll(except: activeAccountId, protectedIds: protected)
+        let evicted = registry.trim(toCount: 2, except: activeAccountId, protectedIds: protected)
         for (_, session) in evicted {
             cleanupSession(session)
         }
@@ -366,7 +409,10 @@ final class WebViewPoolManager: NSObject {
         //    `WKWebsiteDataStore(forIdentifier:)` finishes hydrating its SQLite cookie jar;
         // 2. Restore any missing `muse.ai`/`meta.ai` cookies (especially session cookies dropped on swipe-kill)
         //    from Keychain snapshot;
-        // 3. Apply the theme cookie BEFORE `webView.load(...)` and bypass stale local HTTP cache on cold start.
+        // 3. Apply the theme cookie BEFORE `webView.load(...)`.
+        //    缓存走协议默认（useProtocolCachePolicy）：旧版每次冷启动都
+        //    reloadIgnoringLocalCacheData 整站重下，正是「打开要等重新连接」的慢源之一；
+        //    SPA 静态资源命中缓存秒开，接口请求仍按服务端头校验。
         let targetDark = isDarkMode
         let accountId = account.id
         Task { @MainActor [weak self, weak session] in
@@ -374,7 +420,7 @@ final class WebViewPoolManager: NSObject {
             await self.hydrateCookiesAndSyncTheme(in: session.dataStore, accountId: accountId, dark: targetDark)
             guard self.registry.peek(accountId) === session else { return }
             var req = URLRequest(url: initialURL)
-            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.cachePolicy = .useProtocolCachePolicy
             session.webView.load(req)
         }
         return session
@@ -522,6 +568,10 @@ final class WebViewPoolManager: NSObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.delegate?.webPool(self, didUpdateLoginState: hasAuth, for: accountId)
+                if hasAuth {
+                    // 登录态一确认就及时落盘快照，划掉后台也不丢、不用重连登录
+                    self.persistCookiesIfNeeded(for: accountId, force: false)
+                }
             }
         }
     }

@@ -119,6 +119,8 @@ final class LauncherViewModel: ObservableObject {
         if let first = activeAccount ?? accounts.first {
             selectAccount(id: first.id)
         }
+        // 常驻预热：启动就把已登录的妹妹们提前连好，切过去不用等重新连接
+        webPool.prewarm(accounts: accounts)
         refreshHomeQuickActions()
         cleanupStaleTempDownloads()
     }
@@ -650,7 +652,9 @@ final class LauncherViewModel: ObservableObject {
     func handleScenePhaseChange(_ phase: ScenePhase) {
         switch phase {
         case .active:
-            webPool.cancelBackgroundEviction()
+            // 回前台只唤醒连接不整页重载；被系统回收的账号顺手预热补回常驻
+            webPool.handleForegroundReturn()
+            webPool.prewarm(accounts: accounts)
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
         case .background:
             webPool.persistAllCookies()

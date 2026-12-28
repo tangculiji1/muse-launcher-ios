@@ -75,6 +75,22 @@ public final class LruAccountRegistry<Value> {
         return evicted
     }
 
+    /// Trims down to `keepCount` most-recently-used entries (plus `keepId`/`protectedIds`,
+    /// which are never evicted even if that exceeds `keepCount`). Memory-warning path:
+    /// keep the active account and the most recently used sister warm instead of nuking all.
+    public func trim(toCount keepCount: Int, except keepId: Int64?, protectedIds: Set<Int64> = []) -> [(Int64, Value)] {
+        var evicted: [(Int64, Value)] = []
+        while entries.count > max(1, keepCount) {
+            guard let victim = order.first(where: { $0 != keepId && !protectedIds.contains($0) }) else {
+                break
+            }
+            if let removed = remove(victim) {
+                evicted.append((victim, removed))
+            }
+        }
+        return evicted
+    }
+
     private func promote(_ id: Int64) {
         order.removeAll { $0 == id }
         order.append(id)
