@@ -34,6 +34,8 @@ final class LauncherViewModel: ObservableObject {
     @Published var accounts: [Account] = []
     @Published var activeAccountId: Int64 = 0
     @Published var activeWebView: WKWebView?
+    /// 池里全部 WebView，容器全挂载常驻保连接（非当前透明）
+    @Published var mountedWebViews: [WKWebView] = []
     @Published var isDarkMode: Bool
     @Published var language: AppLanguage
     @Published var keepScreenAwake: Bool
@@ -121,6 +123,7 @@ final class LauncherViewModel: ObservableObject {
         }
         // 常驻预热：启动就把已登录的妹妹们提前连好，切过去不用等重新连接
         webPool.prewarm(accounts: accounts)
+        refreshMountedWebViews()
         refreshHomeQuickActions()
         cleanupStaleTempDownloads()
     }
@@ -137,6 +140,10 @@ final class LauncherViewModel: ObservableObject {
         refreshHomeQuickActions()
     }
 
+    func refreshMountedWebViews() {
+        mountedWebViews = webPool.allWebViews()
+    }
+
     func selectAccount(id: Int64) {
         guard let account = accounts.first(where: { $0.id == id }) else { return }
         activeAccountId = id
@@ -145,6 +152,7 @@ final class LauncherViewModel: ObservableObject {
         activeWebView = wv
         isShowingExternalPage = MuseUrlHelper.isExternalPage(wv.url?.absoluteString)
         loadProgress = wv.estimatedProgress
+        refreshMountedWebViews()
     }
 
     func saveAccountConfig(_ updated: Account, newAvatarImage: UIImage?, removeAvatarImage: Bool) {
@@ -655,6 +663,7 @@ final class LauncherViewModel: ObservableObject {
             // 回前台只唤醒连接不整页重载；被系统回收的账号顺手预热补回常驻
             webPool.handleForegroundReturn()
             webPool.prewarm(accounts: accounts)
+            refreshMountedWebViews()
             UIApplication.shared.isIdleTimerDisabled = keepScreenAwake
         case .background:
             webPool.persistAllCookies()

@@ -16,19 +16,21 @@ struct MainView: View {
         ZStack(alignment: .leading) {
             palette.bg.ignoresSafeArea()
 
+            // Web 区常驻挂载（首页时垫在首页底下）：四个妹妹的 WebView 从启动起
+            // 就在窗口里连着，点启动/切账号直接进，不现场等重新连接。
+            HStack(spacing: 0) {
+                if !vm.isFullscreen && !showingHome {
+                    leftRail
+                        .transition(.move(edge: .leading))
+                }
+                mainWebArea
+            }
+
             if showingHome && !vm.isFullscreen {
                 HomeView(vm: vm) {
                     withAnimation(.easeInOut(duration: 0.25)) { showingHome = false }
                 }
                 .transition(.opacity)
-            } else {
-                HStack(spacing: 0) {
-                    if !vm.isFullscreen {
-                        leftRail
-                            .transition(.move(edge: .leading))
-                    }
-                    mainWebArea
-                }
             }
 
             // 底部液态玻璃胶囊导航（只在首页显示，不挡 WebView 聊天输入框；
@@ -268,7 +270,7 @@ struct MainView: View {
             if vm.accounts.isEmpty {
                 emptyStateView
             } else {
-                AccountWebViewContainer(webView: vm.activeWebView)
+                AccountWebViewContainer(webViews: vm.mountedWebViews, activeWebView: vm.activeWebView)
                     .ignoresSafeArea(edges: .bottom) // 顶部留安全区，网页不压状态栏/灵动岛
                     // 键盘弹起不收缩 WebView 帧高：网页自己按 visualViewport 把输入框顶到键盘上方，
                     // SwiftUI 再收缩一次会双重避让，底栏和输入框乱跳重叠（真机反馈）

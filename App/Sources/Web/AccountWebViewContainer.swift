@@ -4,7 +4,14 @@ import WebKit
 /// Mounts the currently active account's `WKWebView` inside a persistent container view
 /// so switching accounts swaps subviews instantaneously without tearing down or reloading WebViews.
 struct AccountWebViewContainer: UIViewRepresentable {
-    let webView: WKWebView?
+    /// 池里全部账号的 WebView（常驻挂载）+ 当前显示的那个。
+    /// 真机反馈根因：旧版只挂当前一个，其余被 removeFromSuperview，
+    /// 离窗 WKWebView 的 JS 定时器/websocket 被 WebKit 挂起、页面变 hidden，
+    /// 预热等于白预热，切过去才现场重连，四个妹妹都等。
+    /// 现在全部留在窗口里：当前 alpha=1 可点，其余 alpha=0 不可点但连接活着。
+    /// 注意不能用 isHidden，hidden 会让 document.hidden=true 同样断连。
+    let webViews: [WKWebView]
+    let activeWebView: WKWebView?
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
@@ -13,25 +20,30 @@ struct AccountWebViewContainer: UIViewRepresentable {
     }
 
     func updateUIView(_ container: UIView, context: Context) {
-        guard let target = webView else {
-            container.subviews.forEach { $0.removeFromSuperview() }
-            return
+        let wanted = webViews
+        // 移除已不在池里的
+        for sub in container.subviews where !wanted.contains(where: { $0 === sub }) {
+            sub.removeFromSuperview()
         }
-        if container.subviews.first === target && container.subviews.count == 1 {
-            return
+        for wv in wanted {
+            if wv.superview !== container {
+                wv.removeFromSuperview()
+                wv.scrollView.contentInsetAdjustmentBehavior = .never
+                wv.scrollView.contentInset = .zero
+                wv.translatesAutoresizingMaskIntoConstraints = false
+                container.addSubview(wv)
+                NSLayoutConstraint.activate([
+                    wv.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    wv.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    wv.topAnchor.constraint(equalTo: container.topAnchor),
+                    wv.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+                ])
+            }
+            let isActive = (wv === activeWebView)
+            wv.alpha = isActive ? 1 : 0
+            wv.isUserInteractionEnabled = isActive
+            if isActive { container.bringSubviewToFront(wv) }
         }
-        container.subviews.forEach { $0.removeFromSuperview() }
-        // 弹窗等非池内 WebView 同样关自动 inset，避免键盘避让双重叠加
-        target.scrollView.contentInsetAdjustmentBehavior = .never
-        target.scrollView.contentInset = .zero
-        target.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(target)
-        NSLayoutConstraint.activate([
-            target.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            target.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            target.topAnchor.constraint(equalTo: container.topAnchor),
-            target.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
     }
 }
 
@@ -43,7 +55,7 @@ struct PopupWebViewSheet: View {
 
     var body: some View {
         NavigationStack {
-            AccountWebViewContainer(webView: webView)
+            AccountWebViewContainer(webViews: [webView], activeWebView: webView)
                 .ignoresSafeArea(edges: .bottom)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .navigationTitle(title)

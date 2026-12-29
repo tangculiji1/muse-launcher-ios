@@ -403,7 +403,7 @@ struct PluginRuntimeSheet: View {
 
     var body: some View {
         NavigationStack {
-            AccountWebViewContainer(webView: controller.webView)
+            AccountWebViewContainer(webViews: [controller.webView], activeWebView: controller.webView)
                 .ignoresSafeArea(edges: .bottom)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)

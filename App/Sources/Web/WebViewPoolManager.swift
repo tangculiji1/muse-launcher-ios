@@ -245,18 +245,17 @@ final class WebViewPoolManager: NSObject {
     /// 切到她时页面已经连着，不用现场等重新连接。逐个间隔创建，避免四路同时
     /// 冷加载抢网络和内存；已在池里的跳过，不重载。
     func prewarm(accounts: [Account]) {
-        let pending = accounts.filter { $0.logged && registry.peek($0.id) == nil }
-        guard !pending.isEmpty else { return }
-        prewarmTask?.cancel()
-        prewarmTask = Task { [weak self] in
-            for account in pending {
-                guard !Task.isCancelled, let self else { return }
-                if self.registry.peek(account.id) == nil {
-                    _ = self.webView(for: account)
-                }
-                try? await Task.sleep(nanoseconds: 800_000_000)
-            }
+        // 并行预热：四个妹妹同时建同时连，不串行排队。关键不在建的快慢，
+        // 而在建好后必须挂进窗口（见 AccountWebViewContainer 全挂载），
+        // 零尺寸/离窗的 WKWebView 会被 WebKit 挂起 JS 与连接，切过去才重连。
+        for account in accounts where account.logged && registry.peek(account.id) == nil {
+            _ = webView(for: account)
         }
+    }
+
+    /// 池里全部 WebView，供容器全挂载常驻（非当前透明不可点但留在窗口里保连接）。
+    func allWebViews() -> [WKWebView] {
+        registry.snapshot().values.map(\.webView)
     }
 
     /// 回前台只唤醒连接，不整页重载：通知页面 visibility/focus/online，
@@ -354,7 +353,7 @@ final class WebViewPoolManager: NSObject {
         ucc.add(weakBridge, name: MuseFuelHelper.messageHandlerName)
         config.userContentController = ucc
 
-        let webView = WKWebView(frame: .zero, configuration: config)
+        let webView = WKWebView(frame: UIScreen.main.bounds, configuration: config)
         #if DEBUG
         webView.isInspectable = true
         #endif
